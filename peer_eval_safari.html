@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>9인 상호 평가 - iPhone Safari</title>
+<style>
+:root{--p:#2563eb;--pd:#1d4ed8;--bg:#f4f7fb;--card:#fff;--text:#172033;--sub:#667085;--line:#e4e9f2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif}
+body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+header{padding:22px 16px 16px;background:linear-gradient(135deg,#1d4ed8,#3b82f6);color:#fff}
+header h1{font-size:22px;margin:0 0 6px}header p{font-size:13px;margin:0;opacity:.9}
+.wrap{max-width:720px;margin:auto}
+.box{margin:12px;padding:16px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(20,34,66,.07)}
+label.title{display:block;font-size:14px;font-weight:800;margin-bottom:8px}
+select{width:100%;height:52px;border:1px solid #cfd7e6;border-radius:12px;background:#fff;padding:0 12px;font-size:16px;font-weight:700}
+.notice{font-size:12px;line-height:1.6;background:#eff6ff;color:#1e40af}
+#cards{padding:0 12px}.card{background:#fff;border-radius:17px;padding:16px;margin:12px 0;box-shadow:0 8px 24px rgba(20,34,66,.07)}
+.head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px}
+.no{font-size:12px;color:var(--p);font-weight:800}.name{font-size:20px;font-weight:900}
+.total{background:#eef4ff;border-radius:11px;padding:7px 10px;text-align:center;color:var(--p);font-weight:900}
+.row{margin-top:16px}.rowtop{display:flex;justify-content:space-between;align-items:center}.row label{font-size:14px;font-weight:800}
+.num{width:67px;height:38px;border:1px solid #cfd7e6;border-radius:9px;text-align:center;font-size:16px;font-weight:900;color:var(--p)}
+input[type=range]{width:100%;height:34px;accent-color:var(--p)}
+.empty{margin:24px 12px;padding:34px 16px;text-align:center;color:var(--sub);background:#fff;border:1px dashed #ccd5e3;border-radius:16px}
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:50;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(244,247,251,.95);border-top:1px solid #dfe5ef;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sticky>div{max-width:696px;margin:auto}button{width:100%;min-height:54px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--p),var(--pd));color:#fff;font-size:16px;font-weight:900}
+button:disabled{background:#b8c2d2}.hint{margin:8px 12px 0;font-size:11px;color:#667085;text-align:center}
+.toast{position:fixed;left:50%;bottom:105px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 14px;border-radius:999px;font-size:12px;display:none;z-index:99;max-width:90%}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>📝 9인 상호 평가</h1><p>iPhone Safari 호환 버전 · 본인을 제외한 8명 평가</p></header>
+
+<div class="box">
+<label class="title" for="evaluator">평가자 본인 선택</label>
+<select id="evaluator"><option value="">본인 이름을 선택하세요</option></select>
+</div>
+
+<div class="box notice">
+각 항목 기본값은 80점입니다. 평가 완료 후 아래 저장 버튼을 누르면 iPhone에서는 가능한 경우 <strong>공유 시트</strong>가 열립니다. 공유 시트에서 <strong>“파일에 저장”</strong>을 선택하세요.
+</div>
+
+<div id="cards"><div class="empty">평가자를 먼저 선택해 주세요.</div></div>
+<div class="hint">서버 전송 없이 브라우저 안에서만 처리됩니다.</div>
+</div>
+
+<div class="sticky"><div><button id="save" disabled>💾 평가자 선택 후 저장</button></div></div>
+<div id="toast" class="toast"></div>
+
+<script>
+(function(){
+"use strict";
+var P=[{id:1,name:"김성우"},{id:2,name:"김채선"},{id:3,name:"박은비"},{id:4,name:"박형배"},{id:5,name:"서병구"},{id:6,name:"조성훈"},{id:7,name:"모정기"},{id:8,name:"이상훈"},{id:9,name:"표상옥"}];
+var C=[["creativity","창의성"],["effectiveness","효과성"],["feasibility","완성도/실현성"]];
+var sel=document.getElementById("evaluator"),cards=document.getElementById("cards"),save=document.getElementById("save"),toast=document.getElementById("toast");
+var evaluatorId=0,scores={};
+
+P.forEach(function(p){var o=document.createElement("option");o.value=p.id;o.textContent=p.id+"번 · "+p.name;sel.appendChild(o)});
+sel.addEventListener("change",changeEvaluator,false);
+save.addEventListener("click",saveFile,false);
+
+function changeEvaluator(){
+  evaluatorId=parseInt(sel.value,10)||0;scores={};
+  if(!evaluatorId){cards.innerHTML='<div class="empty">평가자를 먼저 선택해 주세요.</div>';save.disabled=true;save.textContent="💾 평가자 선택 후 저장";return}
+  P.forEach(function(p){if(p.id!==evaluatorId)scores[p.id]={creativity:80,effectiveness:80,feasibility:80}});
+  save.disabled=false;save.textContent="💾 Test"+evaluatorId+".html 저장하기";render();
+}
+function render(){
+  cards.innerHTML="";
+  P.forEach(function(p){
+    if(p.id===evaluatorId)return;
+    var d=document.createElement("section");d.className="card";
+    var html='<div class="head"><div><div class="no">'+p.id+'번 참가자</div><div class="name">'+esc(p.name)+'</div></div><div class="total"><span id="t-'+p.id+'">240</span><br><small>/300</small></div></div>';
+    C.forEach(function(c){
+      html+='<div class="row"><div class="rowtop"><label>'+c[1]+'</label><input class="num" type="number" min="0" max="100" inputmode="numeric" value="80" data-id="'+p.id+'" data-key="'+c[0]+'"></div><input class="rng" type="range" min="0" max="100" step="1" value="80" data-id="'+p.id+'" data-key="'+c[0]+'"></div>';
+    });
+    d.innerHTML=html;cards.appendChild(d);
+  });
+  var rng=document.querySelectorAll(".rng"),nums=document.querySelectorAll(".num"),i;
+  for(i=0;i<rng.length;i++)rng[i].addEventListener("input",syncFromRange,false);
+  for(i=0;i<nums.length;i++){nums[i].addEventListener("input",syncFromNumber,false);nums[i].addEventListener("blur",fixNumber,false)}
+}
+function clamp(v){v=parseInt(v,10);if(isNaN(v))v=0;if(v<0)v=0;if(v>100)v=100;return v}
+function syncFromRange(e){var el=e.target,id=parseInt(el.getAttribute("data-id"),10),key=el.getAttribute("data-key"),v=clamp(el.value);scores[id][key]=v;var n=document.querySelector('.num[data-id="'+id+'"][data-key="'+key+'"]');if(n)n.value=v;subtotal(id)}
+function syncFromNumber(e){var el=e.target;if(el.value==="")return;var id=parseInt(el.getAttribute("data-id"),10),key=el.getAttribute("data-key"),v=clamp(el.value);scores[id][key]=v;var r=document.querySelector('.rng[data-id="'+id+'"][data-key="'+key+'"]');if(r)r.value=v;subtotal(id)}
+function fixNumber(e){var el=e.target,id=parseInt(el.getAttribute("data-id"),10),key=el.getAttribute("data-key"),v=clamp(el.value);el.value=v;scores[id][key]=v;var r=document.querySelector('.rng[data-id="'+id+'"][data-key="'+key+'"]');if(r)r.value=v;subtotal(id)}
+function subtotal(id){var s=scores[id],el=document.getElementById("t-"+id);if(el)el.textContent=s.creativity+s.effectiveness+s.feasibility}
+function buildData(){
+  var ev=P.filter(function(p){return p.id===evaluatorId})[0];
+  return {format:"peer-evaluation-v1",evaluatorId:ev.id,evaluatorName:ev.name,createdAt:new Date().toISOString(),evaluations:P.filter(function(p){return p.id!==evaluatorId}).map(function(p){var s=scores[p.id];return {participantId:p.id,participantName:p.name,creativity:clamp(s.creativity),effectiveness:clamp(s.effectiveness),feasibility:clamp(s.feasibility),total:clamp(s.creativity)+clamp(s.effectiveness)+clamp(s.feasibility)}})};
+}
+function makeHtml(data){
+  var json=JSON.stringify(data,null,2).replace(/</g,"\\u003c");
+  var rows=data.evaluations.map(function(x){return "<tr><td>"+x.participantId+"번 "+esc(x.participantName)+"</td><td>"+x.creativity+"</td><td>"+x.effectiveness+"</td><td>"+x.feasibility+"</td><td><b>"+x.total+"</b></td></tr>"}).join("");
+  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test'+data.evaluatorId+'</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;background:#f4f7fb;padding:16px;color:#172033}.c{max-width:720px;margin:auto;background:#fff;padding:18px;border-radius:16px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:9px;border-bottom:1px solid #e5e7eb;text-align:center}th:first-child,td:first-child{text-align:left}.n{background:#eff6ff;color:#1e40af;padding:10px;border-radius:10px;font-size:12px}</style></head><body><div class="c"><h2>✅ 상호 평가 제출 파일</h2><p><b>평가자:</b> '+data.evaluatorId+'번 '+esc(data.evaluatorName)+'</p><div class="n">이 파일을 aggregate_safari.html에서 선택하세요.</div><br><table><tr><th>평가 대상</th><th>창의성</th><th>효과성</th><th>완성도</th><th>합계</th></tr>'+rows+'</table></div><script id="eval-data" type="application/json">'+json+'<\/script></body></html>';
+}
+async function saveFile(){
+  if(!evaluatorId)return;
+  var data=buildData(),html=makeHtml(data),name="Test"+evaluatorId+".html";
+  try{
+    var file=new File([html],name,{type:"text/html"});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:name});
+      show("공유 시트에서 ‘파일에 저장’을 선택하세요.");
+      return;
+    }
+  }catch(err){
+    if(err && err.name==="AbortError")return;
+  }
+  try{
+    var blob=new Blob([html],{type:"text/html;charset=utf-8"});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");a.href=url;a.download=name;a.style.display="none";document.body.appendChild(a);a.click();
+    setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url)},1500);
+    show("다운로드를 시작했습니다. Safari 다운로드 목록을 확인하세요.");
+  }catch(e){alert("파일 저장을 시작하지 못했습니다. Safari에서 이 페이지를 열었는지 확인해 주세요.")}
+}
+function esc(v){return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}
+function show(m){toast.textContent=m;toast.style.display="block";setTimeout(function(){toast.style.display="none"},3000)}
+})();
+</script>
+</body>
+</html>

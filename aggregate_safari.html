@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<title>상호 평가 종합 집계 - iPhone Safari</title>
+<style>
+:root{--p:#2563eb;--bg:#f4f7fb;--text:#172033;--sub:#667085;--line:#e4e9f2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Segoe UI",sans-serif;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.wrap{max-width:850px;margin:auto}header{padding:22px 16px;background:linear-gradient(135deg,#172554,#2563eb);color:#fff}header h1{margin:0 0 6px;font-size:22px}header p{margin:0;font-size:13px;opacity:.9}
+.box{margin:12px;padding:16px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(20,34,66,.07)}h2{font-size:18px;margin:0 0 12px}
+.pick{display:block;padding:22px 14px;text-align:center;border:2px dashed #b9c6db;border-radius:14px;background:#f8fbff;color:#1e3a8a;font-weight:900}
+.pick small{display:block;margin-top:5px;color:var(--sub);font-weight:500}#files{position:absolute;opacity:0;width:1px;height:1px}
+.badges{display:flex;flex-wrap:wrap;gap:7px}.badge{padding:7px 10px;border-radius:999px;font-size:12px;font-weight:800}.done{background:#ecfdf3;color:#067647;border:1px solid #abefc6}.wait{background:#f2f4f7;color:#667085;border:1px solid #e4e7ec}
+.status{font-weight:900;color:var(--p);margin-bottom:10px}.msg{font-size:12px;padding:9px 10px;border-radius:9px;margin-top:6px}.ok{background:#ecfdf3;color:#067647}.err{background:#fef2f2;color:#b42318}
+#winners,#ranking{display:none}.grid{display:grid;grid-template-columns:1fr;gap:10px}.winner{padding:18px;border-radius:16px}.first{background:#fff8df;border:1px solid #f6d65d}.second{background:#f3f5f8;border:1px solid #cfd5dd}.winner .name{font-size:23px;font-weight:950}.score{font-size:26px;font-weight:950;margin-top:5px}.mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}.mini div{background:rgba(255,255,255,.72);padding:8px 4px;border-radius:9px;text-align:center;font-size:11px}.mini b{display:block;font-size:15px;margin-top:2px}
+.note{background:#f8fafc;color:var(--sub);padding:10px;border-radius:10px;font-size:12px;margin-bottom:10px}.table{overflow-x:auto;border:1px solid var(--line);border-radius:12px}table{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}th{background:#f8fafc}td:nth-child(2),th:nth-child(2){text-align:left}.avg{color:var(--p);font-weight:900}
+button{width:100%;height:48px;margin-top:12px;border:1px solid #cfd7e6;border-radius:12px;background:#fff;font-weight:800;color:#475467}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>🏆 상호 평가 자동 종합 집계</h1><p>iPhone Safari 호환 · 파일 앱에서 Test1~Test9.html 다중 선택</p></header>
+
+<section class="box">
+<h2>📂 평가 파일 불러오기</h2>
+<label class="pick" for="files">📄 Test 파일 선택<small>여러 파일을 한 번에 선택할 수 있습니다.</small></label>
+<input id="files" type="file" multiple accept=".html,.htm,text/html">
+<div id="messages"></div>
+<button id="reset">선택 파일 초기화</button>
+</section>
+
+<section class="box">
+<div id="count" class="status">제출: 0/9명</div>
+<div id="badges" class="badges"></div>
+</section>
+
+<section id="winners" class="box"><h2>🎉 축하 당첨!</h2><div id="note" class="note"></div><div id="grid" class="grid"></div></section>
+<section id="ranking" class="box"><h2>📊 3등 ~ 9등 전체 순위표</h2><div class="note">정렬: 총점 ↓ → 창의성 평균 ↓ → 효과성 평균 ↓</div><div class="table"><table><thead><tr><th>순위</th><th>참가자</th><th>피평가</th><th>총점</th><th>평균/300</th><th>창의성</th><th>효과성</th><th>완성도</th></tr></thead><tbody id="body"></tbody></table></div></section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var P=[{id:1,name:"김성우"},{id:2,name:"김채선"},{id:3,name:"박은비"},{id:4,name:"박형배"},{id:5,name:"서병구"},{id:6,name:"조성훈"},{id:7,name:"모정기"},{id:8,name:"이상훈"},{id:9,name:"표상옥"}];
+var re=/^test[1-9]\.html?$/i,sub={};
+var files=document.getElementById("files"),messages=document.getElementById("messages"),badges=document.getElementById("badges"),count=document.getElementById("count"),winners=document.getElementById("winners"),ranking=document.getElementById("ranking"),grid=document.getElementById("grid"),note=document.getElementById("note"),body=document.getElementById("body");
+files.addEventListener("change",handle,false);document.getElementById("reset").addEventListener("click",reset,false);renderStatus();
+
+function readFile(file){return new Promise(function(resolve,reject){var fr=new FileReader();fr.onload=function(){resolve(fr.result)};fr.onerror=function(){reject(new Error("파일을 읽지 못했습니다."))};fr.readAsText(file,"utf-8")})}
+async function handle(e){
+  sub={};messages.innerHTML="";
+  var list=e.target.files||[],msgs=[];
+  for(var i=0;i<list.length;i++){
+    var f=list[i];
+    try{
+      var d=await parse(f);
+      if(sub[d.evaluatorId])msgs.push(["err",f.name+": 동일 평가자 파일이 중복되어 마지막 파일을 사용합니다."]);
+      else msgs.push(["ok",f.name+": "+d.evaluatorId+"번 "+d.evaluatorName+" 확인 완료"]);
+      sub[d.evaluatorId]=d;
+    }catch(err){msgs.push(["err",f.name+": "+err.message])}
+  }
+  msgs.forEach(function(m){var d=document.createElement("div");d.className="msg "+m[0];d.textContent=m[1];messages.appendChild(d)});
+  renderAll();
+}
+async function parse(file){
+  if(!re.test(file.name))throw new Error("파일명이 Test1.html ~ Test9.html 형식이 아닙니다.");
+  var fid=parseInt(file.name.match(/^test([1-9])\.html?$/i)[1],10);
+  var text=await readFile(file),doc=new DOMParser().parseFromString(text,"text/html");
+  var el=doc.querySelector('script#eval-data[type="application/json"]');
+  if(!el)throw new Error("eval-data JSON이 없습니다.");
+  var data;try{data=JSON.parse(el.textContent.trim())}catch(e){throw new Error("평가 JSON을 읽지 못했습니다.")}
+  validate(data,fid);return data;
+}
+function validate(d,fid){
+  if(!d||d.format!=="peer-evaluation-v1")throw new Error("지원하지 않는 평가 파일입니다.");
+  if(d.evaluatorId!==fid)throw new Error("파일명과 내부 평가자 번호가 다릅니다.");
+  var ep=person(fid);if(!ep||d.evaluatorName!==ep.name)throw new Error("평가자 이름이 명단과 다릅니다.");
+  if(!Array.isArray(d.evaluations)||d.evaluations.length!==8)throw new Error("평가 대상은 8명이어야 합니다.");
+  var seen={};
+  d.evaluations.forEach(function(x){
+    if(!person(x.participantId)||x.participantId===fid||seen[x.participantId])throw new Error("피평가자 정보가 올바르지 않습니다.");
+    seen[x.participantId]=true;if(x.participantName!==person(x.participantId).name)throw new Error("참가자 이름이 명단과 다릅니다.");
+    ["creativity","effectiveness","feasibility"].forEach(function(k){var v=x[k];if(typeof v!=="number"||v<0||v>100||Math.round(v)!==v)throw new Error("점수는 0~100 정수여야 합니다.")});
+    if(x.total!==x.creativity+x.effectiveness+x.feasibility)throw new Error("총점이 세부 점수와 다릅니다.");
+  });
+}
+function calc(){
+  var s=P.map(function(p){return{id:p.id,name:p.name,count:0,c:0,e:0,f:0,total:0,ca:0,ea:0,fa:0,avg:0}});
+  var map={};s.forEach(function(x){map[x.id]=x});
+  Object.keys(sub).forEach(function(k){sub[k].evaluations.forEach(function(x){var a=map[x.participantId];a.count++;a.c+=x.creativity;a.e+=x.effectiveness;a.f+=x.feasibility;a.total+=x.total})});
+  s.forEach(function(a){if(a.count){a.ca=a.c/a.count;a.ea=a.e/a.count;a.fa=a.f/a.count;a.avg=a.total/a.count}});
+  s.sort(function(a,b){return (b.total-a.total)||(b.ca-a.ca)||(b.ea-a.ea)});
+  return s;
+}
+function renderAll(){renderStatus();if(Object.keys(sub).length===0){winners.style.display="none";ranking.style.display="none";return}var r=calc();renderWinners(r);renderRanking(r)}
+function renderStatus(){badges.innerHTML="";P.forEach(function(p){var done=!!sub[p.id],b=document.createElement("span");b.className="badge "+(done?"done":"wait");b.textContent=(done?"✓ ":"○ ")+p.id+"번 "+p.name;badges.appendChild(b)});count.textContent="제출: "+Object.keys(sub).length+"/9명"}
+function renderWinners(r){winners.style.display="block";grid.innerHTML="";var n=Object.keys(sub).length;note.innerHTML=n===9?"✅ <b>9명 전원 제출 완료</b> · 최종 결과입니다.":"현재 <b>"+n+"/9명</b> 제출 기준 임시 순위입니다.";for(var i=0;i<2;i++){var p=r[i],d=document.createElement("div");d.className="winner "+(i===0?"first":"second");d.innerHTML='<div style="font-size:30px">'+(i===0?"🥇":"🥈")+' <small>🎉 축하 당첨!</small></div><div class="name">'+(i+1)+'등 · '+esc(p.name)+'</div><div class="score">'+f1(p.avg)+' <small>/300 평균</small></div><div class="mini"><div>창의성<b>'+f1(p.ca)+'</b></div><div>효과성<b>'+f1(p.ea)+'</b></div><div>완성도<b>'+f1(p.fa)+'</b></div></div><div style="font-size:11px;color:#667085;margin-top:10px">피평가 '+p.count+'회 · 총점 '+p.total.toLocaleString("ko-KR")+'점</div>';grid.appendChild(d)}}
+function renderRanking(r){ranking.style.display="block";body.innerHTML="";for(var i=2;i<r.length;i++){var p=r[i],tr=document.createElement("tr");tr.innerHTML="<td><b>"+(i+1)+"</b></td><td><b>"+p.id+"번 "+esc(p.name)+"</b></td><td>"+p.count+"회</td><td>"+p.total.toLocaleString("ko-KR")+"</td><td class='avg'>"+f1(p.avg)+"</td><td>"+f1(p.ca)+"</td><td>"+f1(p.ea)+"</td><td>"+f1(p.fa)+"</td>";body.appendChild(tr)}}
+function reset(){files.value="";sub={};messages.innerHTML="";renderAll();renderStatus()}
+function person(id){for(var i=0;i<P.length;i++)if(P[i].id===id)return P[i];return null}
+function f1(v){return Number(v||0).toFixed(1)}
+function esc(v){return String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}
+})();
+</script>
+</body>
+</html>
